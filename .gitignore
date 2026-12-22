@@ -8,3 +8,6 @@ server/krikbuzz.json
 client/desktop.png
 client/mobile.png
 .testdeps/
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache
+.env.*
+!.env.example

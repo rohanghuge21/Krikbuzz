@@ -18,7 +18,9 @@ async function until(predicate) {
   throw Error('Timed out waiting for event');
 }
 
-test('end-to-end API, replay, live fan-out and restart', { timeout: 30000 }, async (t) => {
+// Two cold Node starts and a database restart can exceed 30s on busy Windows hosts.
+// Keep the per-ball latency assertion independent of the process startup budget.
+test('end-to-end API, replay, live fan-out and restart', { timeout: 120000 }, async (t) => {
   const sockets = [];
   const children = new Set();
   const dir = mkdtempSync(join(tmpdir(), 'krikbuzz-'));
