@@ -20,6 +20,6 @@ The extra replay probe is excluded from the latency distribution. The local resu
 
 ## Automated checks
 
-All 13 server tests, the production build and the local Edge browser checks passed. The [proposed GitHub Actions workflow](github-actions.yml) builds from both lockfiles, runs the unit, HTTP, WebSocket and integration suites, exercises the local load test and checks browser flows. The browser job captures desktop and mobile screenshots.
+All 13 server tests, the production build and the local Edge browser checks passed. The [GitHub Actions workflow](https://github.com/rohanghuge21/Krikbuzz/actions/workflows/ci.yml) builds from both lockfiles, runs the unit, HTTP, WebSocket and integration suites, exercises the local load test and checks browser flows. The browser job captures desktop and mobile screenshots.
 
 The provider tests use simulated responses and outages. The browser test covers offline reload, navigation, signup, session persistence, predictions, chat, match questions and logout. Real provider quality, voice input and delivery to a physical push device require separate checks. The optional two-process test uses a dedicated broker configured through `TEST_REDIS_URL`.

@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+[![Krikbuzz checks](https://github.com/rohanghuge21/Krikbuzz/actions/workflows/ci.yml/badge.svg)](https://github.com/rohanghuge21/Krikbuzz/actions/workflows/ci.yml)
+
 A mobile-first React match centre with an Express API, native WebSockets and SQLite. The server serves the built app, API and WebSocket hub on the same port.
 
 ## Run locally
@@ -119,7 +121,7 @@ Use the production build over localhost or HTTPS. A service worker caches the ap
 
 - `npm test` runs isolated scoring, authentication, chat, replay, restart, latency and simulated provider tests.
 - The [contract tests](server/contracts.test.js) cover HTTP payloads, errors, session revocation, throttling and WebSocket replay order. [Guardrail tests](server/guardrails.test.js) simulate bad provider output and outages.
-- The [GitHub Actions workflow](github-actions.yml) is ready for activation. Once published to `.github/workflows/ci.yml`, it runs the build, server tests, 50-client test and Chromium browser checks on pushes and pull requests and uploads screenshots.
+- GitHub Actions runs the build, server tests, 50-client test and Chromium browser checks on pushes and pull requests. Screenshots are uploaded with the run.
 - Open Highlights to see innings recaps and boundary or wicket filters. Try a voice question in a supported browser, allow wicket alerts on HTTPS, or reload the scorecard offline after a successful visit.
 - Set TEST_REDIS_URL to a test broker before running `npm test` to exercise two instances sharing a temporary database.
 - `npm run test:browser` builds the app and starts an isolated server for layout, offline reload, navigation and signed-in checks. Uses installed Edge or the Playwright BROWSER_CHANNEL you set. Screenshots go to client/desktop.png and client/mobile.png.
