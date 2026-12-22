@@ -4,6 +4,8 @@
 
 A mobile-first React match centre with an Express API, native WebSockets and SQLite. The server serves the built app, API and WebSocket hub on the same port.
 
+**Live demo:** https://krikbuzz-production-2fd19a49.up.railway.app/
+
 ## Run locally
 
 Use Node 24 or newer with npm. From the krikbuzz directory run
@@ -39,6 +41,10 @@ flowchart LR
 ```
 
 ## Deploy
+
+Krikbuzz is live on Railway: https://krikbuzz-production-2fd19a49.up.railway.app/
+
+To deploy your own instance:
 
 1. Connect the repository root to a Node 24 web service with WebSocket upgrades, HTTPS and a persistent disk. Start with one always-on instance. A static host alone cannot run the simulator.
 2. Use `npm run setup` for the build and `npm start` for the start command. Install dev dependencies during the build so Vite is available. The service supplies `PORT`. Set the health check to `/api/health`.
