@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.sqlite*
+.env
+server/krikbuzz.json
+*.log
+*.err
+client/desktop.png
+client/mobile.png
+.testdeps/
