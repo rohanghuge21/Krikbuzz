@@ -31,7 +31,7 @@ export function useMatch() {
         /* Storage quota */
       }
     }
-  }, [state]);
+  }, [state?.balls, state?.summary]);
   useEffect(() => {
     let done = false,
       socket,

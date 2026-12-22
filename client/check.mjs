@@ -29,6 +29,18 @@ try {
   const edge = Number(await seek.getAttribute('max'));
   await page.waitForFunction((edge) => Number(document.querySelector('.graph input').max) > edge, edge);
   assert.equal(await seek.getAttribute('aria-valuetext'), frozen);
+  const log = page.getByRole('log', { name: 'Fan messages' });
+  await log.locator('.demoTag').nth(3).waitFor();
+  await log.evaluate((el) => { el.scrollTop = 0; });
+  const catchUp = page.getByRole('button', { name: 'Jump to new messages' });
+  await catchUp.waitFor({ timeout: 12000 });
+  assert.equal(await log.evaluate((el) => el.scrollTop), 0);
+  await catchUp.click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('.messages');
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 2;
+  });
+  console.log('Live demo chat, reading older messages and catching up work during replay');
   await page.getByRole('button', { name: 'Next delivery' }).click();
   assert.equal(await seek.inputValue(), '1');
   await page.getByRole('button', { name: 'Play replay' }).click();

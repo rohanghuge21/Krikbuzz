@@ -13,7 +13,9 @@ npm run setup
 npm start
 ```
 
-Open [localhost on port 4100](http://localhost:4100). The demo starts in an India chase, then loops through fresh T20 games with Australia batting first. Watch without an account. Sign up to make predictions, post in fan chat or ask a question. Sample messages are labelled Demo.
+Open [localhost on port 4100](http://localhost:4100). The demo starts in an India chase, then loops through fresh T20 games with Australia batting first. Watch without an account. Sign up to make predictions, post in fan chat or ask a question.
+
+Fan chat streams labelled Demo reactions every other delivery and on boundaries, wickets and innings finishes. They pause for 10 seconds after a fan posts. The server uses predefined phrases and keeps the latest 50 demo messages. Scroll up to read earlier posts and use the new messages button to catch up.
 
 For client development, keep the server running and run `npm run dev` in another terminal. The Vite proxy supports both HTTP and WebSocket traffic. Set `API_TARGET` if the server uses a different port.
 

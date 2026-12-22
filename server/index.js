@@ -24,6 +24,7 @@ import { deliver, nextOver, buckets, points, roll } from './game.js';
 import { askMatch, moderateText, commentary, summary } from './llm.js';
 import { hub } from './hub.js';
 import { pushRoutes, notify } from './push.js';
+import { demoReaction } from './fanChat.js';
 
 const app = express();
 const hops = Number(process.env.TRUST_PROXY_HOPS || 0);
@@ -271,11 +272,22 @@ async function enrich(b) {
 
 // BEGIN IMMEDIATE serializes simulator instances and prediction cutoffs.
 function tick(force = false) {
+  let reaction;
   const b = transaction(() => {
     const last = latest();
     if (!force && Date.now() - Date.parse(last.created_at) < 2500) return;
     const b = deliver(last, roll(!last.ended && last.freeHit));
     save(b);
+    // Only the process that committed this ball may create its fan reaction.
+    const demo = demoReaction(b, get('SELECT * FROM messages ORDER BY id DESC LIMIT 1'));
+    if (demo) {
+      reaction = get(
+        'INSERT INTO messages(user_name,text,created_at,sample) VALUES (?,?,?,1) RETURNING *',
+        demo.name, demo.text, b.created_at,
+      );
+      // Keep the latest 50 automated messages. Never prune fan submissions.
+      run('DELETE FROM messages WHERE sample=1 AND id < (SELECT id FROM messages WHERE sample=1 ORDER BY id DESC LIMIT 1 OFFSET 49)');
+    }
     if (b.ball === 6 || b.ended) {
       for (const bucket of buckets) {
         run(
@@ -292,6 +304,7 @@ function tick(force = false) {
   });
   if (!b) return;
   publish({ type: 'ball', seq: b.seq });
+  if (reaction) publish({ type: 'chat', ...reaction });
   if (b.ball === 6 || b.ended) publish({ type: 'leaderboard', leaders: leaders() });
   setImmediate(() => {
     enrich(b).catch(console.error);

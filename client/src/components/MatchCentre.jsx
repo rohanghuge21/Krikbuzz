@@ -401,10 +401,11 @@ function Chat({ chat, user, login, status }) {
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
   const log = useRef();
-  const sticky = useRef(true);
+  const [readingAt, setReadingAt] = useState(null);
+  const unread = readingAt == null ? 0 : chat.filter((m) => m.id > readingAt).length;
   useEffect(() => {
-    if (sticky.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [chat]);
+    if (readingAt == null) log.current.scrollTop = log.current.scrollHeight;
+  }, [chat, readingAt]);
   async function send(e) {
     e.preventDefault();
     if (!user) return login();
@@ -413,7 +414,7 @@ function Chat({ chat, user, login, status }) {
     try {
       await api('chat', { text });
       type('');
-      sticky.current = true;
+      setReadingAt(null);
       log.current.scrollTop = log.current.scrollHeight;
     } catch (e) {
       fail(e.message);
@@ -426,6 +427,11 @@ function Chat({ chat, user, login, status }) {
       <h2>
         <MessagesSquare />
         Fan chat
+        {unread > 0 && (
+          <button className="newChat" onClick={() => setReadingAt(null)} aria-label="Jump to new messages">
+            <ArrowDown /> {unread} new
+          </button>
+        )}
         <span className={'online ' + (status === 'Live' ? '' : 'away')}>
           <i />
           {status}
@@ -439,7 +445,8 @@ function Chat({ chat, user, login, status }) {
         aria-label="Fan messages"
         onScroll={(e) => {
           const el = e.target;
-          sticky.current = el.scrollHeight - el.scrollTop - el.clientHeight < 45;
+          const follow = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          setReadingAt((id) => follow ? null : id ?? chat.at(-1)?.id ?? 0);
         }}
       >
         {!chat.length && <p>No messages yet. Start the conversation.</p>}
@@ -457,13 +464,12 @@ function Chat({ chat, user, login, status }) {
             <div>
               <b>{c.user_name}</b>
               <small>
-                {c.sample
-                  ? 'Demo'
-                  : c.created_at &&
-                    new Date(c.created_at).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                {c.sample ? <span className="demoTag">Demo</span> : null}
+                {c.created_at && (
+                  <time dateTime={c.created_at}>
+                    {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </time>
+                )}
               </small>
               <p>{c.text}</p>
             </div>

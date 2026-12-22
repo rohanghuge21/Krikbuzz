@@ -18,6 +18,7 @@ sql.exec(`
   CREATE TABLE IF NOT EXISTS predictions (game INTEGER, innings INTEGER, over INTEGER, user_id INTEGER, bucket TEXT, points INTEGER,
     PRIMARY KEY (game,innings,over,user_id));
   CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, user_id INTEGER, user_name TEXT, text TEXT, created_at TEXT, sample INTEGER DEFAULT 0);
+  CREATE INDEX IF NOT EXISTS sample_messages ON messages(id) WHERE sample=1;
   CREATE TABLE IF NOT EXISTS attempts (user_id INTEGER, time INTEGER);
   CREATE INDEX IF NOT EXISTS recent ON attempts(time);
   CREATE TABLE IF NOT EXISTS limits (scope TEXT, time INTEGER);

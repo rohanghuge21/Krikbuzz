@@ -146,6 +146,15 @@ test('end-to-end API, replay, live fan-out and restart', { timeout: 120000 }, as
     gap.balls.slice(0, 4).map((b) => b.seq),
     [live - 2, live - 1, live, live + 1],
   );
+  const isDemo = (m) => m.type === 'chat' && m.sample === 1;
+  await until(() => streams.every((s) => s.messages.some(isDemo)));
+  const demo = streams[0].messages.find(isDemo);
+  assert(demo.text && demo.user_name && demo.created_at);
+  for (const s of streams) {
+    assert.deepEqual(s.messages.filter((m) => isDemo(m) && m.id === demo.id), [demo]);
+  }
+  const history = (await route('chat')).messages;
+  assert(history.some((m) => m.id === demo.id && m.text === demo.text && m.sample === 1));
   const topic = 'Who is the top scorer?';
   assert.match((await route('ask', { question: topic }, token)).answer, /leads the scoring/);
   assert.match(
@@ -157,7 +166,9 @@ test('end-to-end API, replay, live fan-out and restart', { timeout: 120000 }, as
   const sender = (await call('auth/signup', { ...fan, email: 'b@example.org' })).token;
   for (let i = 0; i < 5; i++) await route('chat', { text: 'Great shot ' + i }, sender);
   await route('chat', { text: 'sixth' }, sender, 429);
-  await until(() => streams.every((s) => s.messages.some((m) => m.type === 'chat')));
+  await until(() => streams.every((s) => s.messages.some(
+    (m) => m.type === 'chat' && !m.sample && m.text === 'Great shot 4',
+  )));
   for (let n = 0; n < 16; n++) {
     if ((await route('leaderboard')).length) break;
     await next();
@@ -176,7 +187,7 @@ test('end-to-end API, replay, live fan-out and restart', { timeout: 120000 }, as
   children.delete(child);
   ({ base } = await start());
   assert.equal((await call('auth/me', undefined, token)).name, fan.name);
-  assert.equal((await route('chat')).messages.at(-1).text, 'Great shot 4');
+  assert.equal((await route('chat')).messages.findLast((m) => !m.sample).text, 'Great shot 4');
   const persisted = (await route('balls?since=' + (last.seq - 1))).balls[0];
   assert.equal(persisted.total_runs, last.total_runs);
   assert.deepEqual(persisted.scoreboard, last.scoreboard);
