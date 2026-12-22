@@ -32,7 +32,8 @@ test('end-to-end API, replay, live fan-out and restart', { timeout: 30000 }, asy
     let content = 'unknown';
     if (prompt.includes('commentator')) {
       await delay(1500);
-      content = JSON.parse(messages[1].content).examples[0] + '!';
+      const { examples, current } = JSON.parse(messages[1].content);
+      content = examples.find((line) => line !== current);
     }
     if (prompt.includes('Moderate'))
       content = messages[1].content.includes('test block') ? 'BLOCK' : 'OK';
