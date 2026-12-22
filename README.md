@@ -78,7 +78,7 @@ On PowerShell, for example, set `$env:ADMIN_PASSWORD` and `$env:LLM_API_KEY` in 
 
 ## Test accounts
 
-There are no pre-seeded test accounts. Watch the match without an account, then sign up at `POST /api/auth/signup` to make predictions, post in fan chat, or ask questions. Signup is rate-limited at 5 attempts per rolling minute per client IP.
+There are no pre-seeded or shared test accounts. Open the [live match centre](https://krikbuzz-production-2fd19a49.up.railway.app) to review the live score and chat without signing in. To test account-only features, choose **Sign up** and create a fan account with an email you control and a password of at least 10 characters. Sign out and back in to check the login flow, then try predictions, chat and Ask the match. Signup is rate-limited at 5 attempts per rolling minute per client IP. Do not use a shared public password: the deployed site is open to anyone.
 
 An administrator is created or updated only when `ADMIN_PASSWORD` is set:
 

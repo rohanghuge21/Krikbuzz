@@ -2,6 +2,25 @@
 
 ## Realtime
 
+### Railway public deployment (2026-12-22)
+
+Ran `npm run test:load -- https://krikbuzz-production-2fd19a49.up.railway.app 5` against the deployed service. Fifty WebSocket clients stayed connected while five live balls were measured. The separate replay probe disconnected, missed three balls, and resumed in sequence.
+
+| Measurement | Observed |
+| --- | ---: |
+| Expected and received | 250 / 250 |
+| Missing / duplicate / out of order | 0 / 0 / 0 |
+| Mean | 644.74 ms |
+| P95 | 907 ms |
+| P99 | 915 ms |
+| Maximum | 917 ms |
+| Reconnect replay | Pass (3 balls) |
+| Every delivery below 1,000 ms | Pass |
+
+The anonymous homepage and `/api/health` also returned HTTP 200. The latency metric uses the server ball creation timestamp and client receive time, so clock differences affect the result. This is a five-ball sample from one Railway run, not a guarantee for every region or network. Re-run the acceptance test before evaluation.
+
+### Local baseline
+
 A local run of `npm run test:load` on Windows with Node 24.12.0 used a fresh SQLite in-memory database. All 50 clients were continuously connected. The simulator generated 12 consecutive live deliveries beginning at sequence 179. No external AI or Redis service was configured.
 
 | Measurement | Observed |
