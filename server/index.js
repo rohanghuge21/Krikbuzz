@@ -1,6 +1,7 @@
 import './env.js';
 import express from 'express';
 import { createServer } from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -25,6 +26,13 @@ import { hub } from './hub.js';
 import { pushRoutes, notify } from './push.js';
 
 const app = express();
+const hops = Number(process.env.TRUST_PROXY_HOPS || 0);
+if (!Number.isSafeInteger(hops) || hops < 0) throw Error('Invalid TRUST_PROXY_HOPS');
+if (hops) app.set('trust proxy', hops);
+app.use('/api', (_, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 const server = createServer(app);
 const publish = hub(server);
 app.use(express.json({ limit: '8kb' }));
@@ -35,23 +43,72 @@ const path = '/api/matches/:id';
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
 pushRoutes(app);
 
+function throttle(action, limit) {
+  return (req, res, next) => {
+    const scope = action + ':' + (req.user?.id ?? req.ip);
+    const retry = transaction(() => {
+      const now = Date.now();
+      run('DELETE FROM limits WHERE time<=?', now - 60000);
+      const { n, first } = get('SELECT count(*) n,min(time) first FROM limits WHERE scope=?', scope);
+      if (n >= limit) return Math.ceil((first + 60000 - now) / 1000);
+      run('INSERT INTO limits VALUES (?,?)', scope, now);
+      return 0;
+    });
+    if (!retry) return next();
+    res.set('Retry-After', String(retry));
+    return bad(res, 429, 'Too many attempts. Try again in ' + retry + ' seconds.');
+  };
+}
+
+// Custom header requires a same-origin client. Cross-origin preflights are not enabled.
+const browser = (req) => req.get('X-Krikbuzz-Session') === 'cookie';
+const digest = (key) => createHash('sha256').update(key).digest('hex');
+const cookieOptions = (req) => ({
+  httpOnly: true, sameSite: 'strict', path: '/api',
+  secure: req.secure || !['localhost', '127.0.0.1', '[::1]'].includes(req.hostname),
+});
+function cookieId(req) {
+  const key = req.get('Cookie')?.match(/(?:^|;\s*)kb_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+  return key ? digest(key) : null;
+}
 function auth(req, res, next) {
-  try {
-    const header = req.get('Authorization') || '';
-    const { sub } = jwt.verify(header.match(/^Bearer (.+)$/)[1], secret, { algorithms: ['HS256'] });
-    req.user = get('SELECT id,name,email,role FROM users WHERE id=?', sub);
-    if (!req.user) throw Error();
-  } catch {
-    return bad(res, 401, 'Sign in to continue.');
+  const header = req.get('Authorization');
+  let id;
+  if (header) {
+    try {
+      id = jwt.verify(header.match(/^Bearer (.+)$/)[1], secret, { algorithms: ['HS256'] }).sub;
+    } catch {
+      return bad(res, 401, 'Sign in to continue.');
+    }
+  } else if (browser(req)) {
+    id = get('SELECT user_id FROM sessions WHERE digest=? AND expires>?', cookieId(req), Date.now())?.user_id;
   }
+  if (id) req.user = get('SELECT id,name,email,role FROM users WHERE id=?', id);
+  if (!req.user) return bad(res, 401, 'Sign in to continue.');
   next();
 }
-function session(res, { id, name, email, role }) {
-  const token = jwt.sign({ sub: String(id) }, secret, { expiresIn: '7d' });
-  res.json({ token, user: { id, name, email, role } });
+function session(req, res, { id, name, email, role }) {
+  const user = { id, name, email, role };
+  if (!browser(req)) {
+    const token = jwt.sign({ sub: String(id) }, secret, { expiresIn: '7d' });
+    return res.json({ token, user });
+  }
+  const key = randomBytes(32).toString('hex');
+  const maxAge = 7 * 86400000;
+  transaction(() => {
+    run('DELETE FROM sessions WHERE expires<=? OR digest=?', Date.now(), cookieId(req));
+    run('INSERT INTO sessions VALUES (?,?,?)', digest(key), id, Date.now() + maxAge);
+  });
+  res.cookie('kb_session', key, { ...cookieOptions(req), maxAge }).json({ user });
 }
+app.post('/api/auth/logout', (req, res) => {
+  if (!browser(req)) return bad(res, 403, 'Browser session header required.');
+  run('DELETE FROM sessions WHERE digest=?', cookieId(req));
+  res.clearCookie('kb_session', cookieOptions(req)).json({ ok: true });
+});
 app.post(
   '/api/auth/signup',
+  throttle('signup', 5),
   wrap(async (req, res) => {
     const name = clean(req.body.name);
     const email = clean(req.body.email).toLowerCase();
@@ -62,10 +119,10 @@ app.post(
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       email.length > 254 ||
       typeof password !== 'string' ||
-      !password.trim() ||
+      Array.from(password.trim()).length < 10 ||
       Buffer.byteLength(password) > 72
     )
-      return bad(res, 400, 'Enter a name, valid email and password (up to 72 bytes).');
+      return bad(res, 400, 'Enter a name, valid email and password (at least 10 characters, up to 72 bytes).');
     if (email === 'admin@krikbuzz.local') return bad(res, 409, 'Reserved account.');
     const hash = await bcrypt.hash(password, 10);
     const result = run(
@@ -75,20 +132,22 @@ app.post(
       hash,
     );
     if (!result.changes) return bad(res, 409, 'This email is already registered.');
-    session(res, { id: result.lastInsertRowid, name, email, role: 'fan' });
+    session(req, res, { id: result.lastInsertRowid, name, email, role: 'fan' });
   }),
 );
 app.post(
   '/api/auth/login',
+  throttle('login', 10),
   wrap(async (req, res) => {
     const user = get('SELECT * FROM users WHERE email=?', clean(req.body.email));
     if (
       !user ||
       typeof req.body.password !== 'string' ||
+      Buffer.byteLength(req.body.password) > 72 ||
       !(await bcrypt.compare(req.body.password, user.password_hash))
     )
       return bad(res, 401, 'Incorrect email or password.');
-    session(res, user);
+    session(req, res, user);
   }),
 );
 app.get('/api/auth/me', auth, (req, res) => res.json(req.user));
@@ -177,6 +236,7 @@ app.post(
 app.post(
   path + '/ask',
   auth,
+  throttle('ask', 10),
   wrap(async (req, res) => {
     const q = clean(req.body.question);
     if (!q || q.length > 300) return bad(res, 400, 'Ask a question of up to 300 characters.');

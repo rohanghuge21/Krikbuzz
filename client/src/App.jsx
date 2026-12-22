@@ -186,21 +186,28 @@ export default function App() {
     remember(modal === 'Ask' ? 'Ask' : '');
     open('Auth');
   }
-  function logout() {
-    localStorage.removeItem('kb_token');
+  const [logoutError, setLogoutError] = useState('');
+  function expire() {
     setUser(null);
     close();
   }
+  async function logout() {
+    try {
+      await request('/auth/logout', {});
+      setLogoutError('');
+      expire();
+    } catch {
+      setLogoutError('Sign out failed. Reconnect and try again.');
+    }
+  }
   useEffect(() => {
-    if (localStorage.kb_token)
-      request('/auth/me')
-        .then(setUser)
-        .catch(() => {});
-    window.addEventListener('expired', logout);
+    localStorage.removeItem('kb_token');
+    request('/auth/me').then(setUser).catch(() => {});
+    window.addEventListener('expired', expire);
     navigator.serviceWorker?.ready
       .then(async (r) => update(!!(await r.pushManager?.getSubscription())))
       .catch(() => {});
-    return () => window.removeEventListener('expired', logout);
+    return () => window.removeEventListener('expired', expire);
   }, []);
   return (
     <>
@@ -274,6 +281,7 @@ export default function App() {
               <p>
                 {user?.email} · {user?.role}
               </p>
+              {logoutError && <p role="alert">{logoutError}</p>}
               <button className="primary" onClick={logout}>
                 <LogOut />
                 Sign out

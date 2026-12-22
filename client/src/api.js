@@ -4,9 +4,8 @@ const base = import.meta.env.VITE_API_BASE || '/api';
 const ws = import.meta.env.VITE_WS_URL || location.origin.replace(/^http/, 'ws');
 const match = '/matches/demo';
 export async function request(path, body, method = body ? 'POST' : 'GET') {
-  const headers = {};
+  const headers = { 'X-Krikbuzz-Session': 'cookie' };
   if (body) headers['Content-Type'] = 'application/json';
-  if (localStorage.kb_token) headers.Authorization = 'Bearer ' + localStorage.kb_token;
   const res = await fetch(base + path, {
     headers,
     method,
@@ -14,7 +13,7 @@ export async function request(path, body, method = body ? 'POST' : 'GET') {
     signal: AbortSignal.timeout(10000),
   });
   const data = await res.json();
-  if (res.status === 401 && !path.startsWith('/auth/login')) window.dispatchEvent(new Event('expired'));
+  if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('expired'));
   if (!res.ok) throw Error(data.error || 'Please try again.');
   return data;
 }

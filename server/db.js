@@ -20,6 +20,11 @@ sql.exec(`
   CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, user_id INTEGER, user_name TEXT, text TEXT, created_at TEXT, sample INTEGER DEFAULT 0);
   CREATE TABLE IF NOT EXISTS attempts (user_id INTEGER, time INTEGER);
   CREATE INDEX IF NOT EXISTS recent ON attempts(time);
+  CREATE TABLE IF NOT EXISTS limits (scope TEXT, time INTEGER);
+  CREATE INDEX IF NOT EXISTS limit_scope ON limits(scope,time);
+  CREATE INDEX IF NOT EXISTS limit_time ON limits(time);
+  CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, user_id INTEGER, expires INTEGER);
+  CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
   CREATE TABLE IF NOT EXISTS summaries (game INTEGER, innings INTEGER, data TEXT, PRIMARY KEY(game,innings));
   CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, data TEXT);
   CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, data TEXT);

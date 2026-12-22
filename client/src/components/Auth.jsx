@@ -10,8 +10,7 @@ export default function Auth({ onLogin }) {
     fail('');
     try {
       const data = Object.fromEntries(new FormData(e.currentTarget));
-      const { token, user } = await request('/auth/' + (signup ? 'signup' : 'login'), data);
-      localStorage.kb_token = token;
+      const { user } = await request('/auth/' + (signup ? 'signup' : 'login'), data);
       onLogin(user);
     } catch (e) {
       fail(e.message);
@@ -38,9 +37,11 @@ export default function Auth({ onLogin }) {
         <input
           name="password"
           type="password"
+          minLength={signup ? 10 : undefined}
           required
           autoComplete={signup ? 'new-password' : 'current-password'}
         />
+        {signup && <small>Use at least 10 characters, up to 72 bytes.</small>}
       </label>
       {error && <p role="alert">{error}</p>}
       <button className="primary" disabled={busy}>

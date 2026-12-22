@@ -1,29 +1,13 @@
 import { chromium } from 'playwright-core';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import assert from 'node:assert/strict';
-const child = spawn(process.execPath, ['../server/index.js'], {
-  env: {
-    ...process.env,
-    DB_PATH: ':memory:',
-    PORT: '0',
-    REDIS_URL: '',
-    GROQ_API_KEY: '',
-    LLM_API_KEY: '',
-    LLM_API_BASE: '',
-  },
-});
-child.stderr.pipe(process.stderr);
-const browser = await chromium
-  .launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true })
-  .catch((e) => {
-    child.kill();
-    throw e;
-  });
+import { startFixture } from '../server/fixture.js';
+
+const { base, stop } = await startFixture();
+let browser;
 try {
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', (e) => console.log('ERROR', e.message));
-  const base = (await once(child.stdout, 'data'))[0].toString().match(/http:\/\/localhost:\d+/)[0];
   page.setDefaultTimeout(8000);
   await page.goto(base);
   await page.waitForSelector('.live', { timeout: 8000 });
@@ -58,6 +42,10 @@ try {
   await page.locator('[name=password]').fill('sample-user');
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByRole('button', { name: 'Browser Fan' }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('kb_token')), null);
+  assert(!(await page.evaluate(() => document.cookie)).includes('kb_session'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Browser Fan' }).waitFor();
   await page.locator('.options button').first().click();
   await page.getByText('Prediction locked').waitFor();
   await page.getByRole('button', { name: 'Jump to fan chat' }).click();
@@ -68,8 +56,13 @@ try {
   await page.getByText('Who is the top scorer?').click();
   await page.locator('.answer').waitFor();
   assert.match(await page.locator('.answer').innerText(), /leads the scoring/);
-  console.log('Signup, prediction, chat and match questions work');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Browser Fan' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).waitFor();
+  assert(!(await page.context().cookies()).some((c) => c.name === 'kb_session'));
+  console.log('Cookie session, prediction, chat, match questions and sign out work');
 } finally {
-  child.kill();
-  await browser.close();
+  await stop();
+  await browser?.close();
 }
