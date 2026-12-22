@@ -80,7 +80,7 @@ function Ask({ user, login }) {
       <h2 id="title">
         <Sparkles /> Ask the match
       </h2>
-      <p>Ask about this innings. Answers come from the live scorecard.</p>
+      <p>Ask about the current live innings. Answers use the latest score, even during replay.</p>
       {['Who is the top scorer?', 'How many wickets have fallen?', 'What is the run rate?'].map((q) => (
         <button
           disabled={busy}

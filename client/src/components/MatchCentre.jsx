@@ -12,8 +12,11 @@ import {
   Target,
   Check,
   ArrowDown,
+  Languages,
 } from 'lucide-react';
 import { api } from '../api';
+import Timeline, { useTimeline } from './Timeline';
+import { describeBall, languages } from '../commentary';
 
 function Flag({ india }) {
   const star = (x, y, r) => (
@@ -71,10 +74,10 @@ function result(b) {
   if (b.target) return 'India need ' + (b.target - b.total_runs) + ' runs from ' + left + ' balls';
   return 'Australia batting first';
 }
-function Score({ balls, b, status }) {
+function Score({ balls, b, status, language }) {
   const first = balls.findLast((x) => x.innings === 1);
   return (
-    <section className="score" aria-label="Live scoreboard">
+    <section className="score" aria-label={status === 'Replay' ? 'Replay scoreboard' : 'Live scoreboard'}>
       <div className="meta">
         <strong className={status === 'Live' ? 'live' : ''}>
           <i />
@@ -133,7 +136,8 @@ function Score({ balls, b, status }) {
         </div>
       </div>
       <span className="sr" aria-live="polite">
-        {b.scoreboard.batting} {b.total_runs} for {b.total_wickets} after {b.overs} overs. {b.commentary}
+        {b.scoreboard.batting} {b.total_runs} for {b.total_wickets} after {b.overs} overs.{' '}
+        <span lang={language}>{describeBall(b, language)}</span>
       </span>
     </section>
   );
@@ -144,7 +148,7 @@ function Chip({ b }) {
   const value = outcome(b);
   return <span className={'chip c' + value}>{value}</span>;
 }
-function Feed({ balls, b, highlights, summary }) {
+function Feed({ balls, b, highlights, summary, language, jump }) {
   const [filter, change] = useState('All balls');
   const [count, more] = useState(16);
   const current = balls.filter((x) => x.over === b.over);
@@ -204,15 +208,16 @@ function Feed({ balls, b, highlights, summary }) {
       )}
       {selected.slice(0, count).map((x) => (
         <article className="delivery" key={x.seq}>
-          <span>
+          <button className="ballTime" title="View on timeline"
+            aria-label={'View delivery ' + x.seq + ' on timeline'} onClick={() => jump(x.seq)}>
             {x.over - 1}.{x.ball + (x.extras ? 1 : 0)}
-          </span>
+          </button>
           <Chip b={x} />
           <div>
             <b>
               {x.bowler} <span>to</span> {x.batsman}
             </b>
-            <p>{x.commentary}</p>
+            <p lang={language}>{describeBall(x, language)}</p>
           </div>
         </article>
       ))}
@@ -488,8 +493,21 @@ function Chat({ chat, user, login, status }) {
 }
 
 export default function MatchCentre({ state, status, user, login, open }) {
-  const { balls, chat, summary } = state;
+  const { balls: live, chat, summary } = state;
+  const timeline = useTimeline(live);
+  const { replay, index, seek } = timeline;
+  const balls = replay ? live.slice(0, index + 1) : live;
   const b = balls.at(-1);
+  const [language, setLanguage] = useState(() => {
+    const saved = localStorage.getItem('kb_language');
+    return Object.hasOwn(languages, saved) ? saved : 'en';
+  });
+  function jump(seq) {
+    const target = live.findIndex((item) => item.seq === seq);
+    if (target < 0) return;
+    seek(target);
+    document.getElementById('timeline').scrollIntoView({ block: 'center' });
+  }
   const [tab, select] = useState('Commentary');
   const [chatVisible, visible] = useState(false);
   useEffect(() => {
@@ -500,8 +518,9 @@ export default function MatchCentre({ state, status, user, login, open }) {
   const current = balls.filter((x) => x.innings === b.innings);
   return (
     <>
-      <Score {...{ balls, b, status }} />
+      <Score {...{ balls, b, language }} status={replay ? 'Replay' : status} />
       <div className="layout">
+        <Timeline balls={live} {...{ timeline, language, status }} />
         <section className="panel mainPanel">
           <div className="tabs">
             {[
@@ -514,6 +533,19 @@ export default function MatchCentre({ state, status, user, login, open }) {
                 {name}
               </button>
             ))}
+            <label className="language">
+              <Languages aria-hidden="true" />
+              <select aria-label="Commentary language" value={language} onChange={(event) => {
+                const value = event.target.value;
+                setLanguage(value);
+                try { localStorage.setItem('kb_language', value); } catch { /* Storage quota */ }
+              }}>
+                {Object.entries(languages).map(([code, name]) => (
+                  <option key={code} lang={code} value={code}>{name}</option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </label>
           </div>
           {tab === 'Scorecard' ? (
             <Scorecard balls={balls} />
@@ -523,11 +555,19 @@ export default function MatchCentre({ state, status, user, login, open }) {
               b={b}
               balls={current}
               highlights={tab === 'Highlights'}
-              summary={summary}
+              summary={replay ? null : summary}
+              language={language}
+              jump={jump}
             />
           )}
         </section>
-        <Prediction {...{ b, user, login, open }} />
+        {replay ? (
+          <section className="panel predict replayNotice">
+            <h2><Target />Predictions</h2>
+            <p>You're watching a replay. Return to the latest delivery to predict the next over.</p>
+            <button className="link" onClick={() => seek(live.length - 1)}>Return to match</button>
+          </section>
+        ) : <Prediction {...{ b, user, login, open }} />}
         <button
           hidden={chatVisible}
           className="chatJump"

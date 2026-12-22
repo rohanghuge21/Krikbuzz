@@ -46,6 +46,8 @@ flowchart LR
 
 ## Configuration
 
+Copy [`.env.example`](.env.example) to `server/.env` and fill in your own values. Never commit `.env`.
+
 In `server/.env`, set `GROQ_API_KEY` for Groq and/or `LLM_API_KEY` for OpenRouter. Restart the server to reload. With both keys present, Groq runs first and OpenRouter can incur charges when Groq fails or reaches a rate limit. A custom LLM_API_BASE selects only that endpoint. This file is ignored by Git. A process-level GROQ_API_KEY, LLM_API_KEY or LLM_API_BASE overrides local provider configuration. Keep keys on the server. The simulator requests commentary for every new delivery even without viewers, so set a spending limit on the key.
 
 | Variable | Purpose |
@@ -66,7 +68,20 @@ In `server/.env`, set `GROQ_API_KEY` for Groq and/or `LLM_API_KEY` for OpenRoute
 
 On PowerShell, for example, set `$env:ADMIN_PASSWORD` and `$env:LLM_API_KEY` in the current session before running `npm start`. Restarting without ADMIN_PASSWORD preserves an already provisioned administrator.
 
-The default database imports legacy fan accounts, chat, predictions and archived game 0 deliveries from server/krikbuzz.json on first creation. The original file is left intact. Its old built-in administrator is intentionally excluded. Custom databases start fresh. SQLite contains private account and signing data. Keep the database and its WAL files private.
+## Test accounts
+
+There are no pre-seeded test accounts. Watch the match without an account, then sign up at `POST /api/auth/signup` to make predictions, post in fan chat, or ask questions. Signup is rate-limited at 5 attempts per rolling minute per client IP.
+
+An administrator is created or updated only when `ADMIN_PASSWORD` is set:
+
+```powershell
+$env:ADMIN_PASSWORD = "CHANGE_ME"
+npm start
+```
+
+This creates `admin@krikbuzz.local` with the given password. The admin can run `POST /api/matches/demo/simulate` to advance a delivery. Without `ADMIN_PASSWORD`, no admin account exists and simulation is unavailable. The original built-in administrator from the legacy data is intentionally excluded during import. Custom databases start fresh; SQLite contains private account and signing data.
+
+The default database imports legacy fan accounts, chat, predictions and archived game 0 deliveries from server/krikbuzz.json on first creation. The original file is left intact. Its old built-in administrator is intentionally excluded. Keep the database and its WAL files private.
 
 ## API and delivery order
 
@@ -125,5 +140,34 @@ Use the production build over localhost or HTTPS. A service worker caches the ap
 - Open Highlights to see innings recaps and boundary or wicket filters. Try a voice question in a supported browser, allow wicket alerts on HTTPS, or reload the scorecard offline after a successful visit.
 - Set TEST_REDIS_URL to a test broker before running `npm test` to exercise two instances sharing a temporary database.
 - `npm run test:browser` builds the app and starts an isolated server for layout, offline reload, navigation and signed-in checks. Uses installed Edge or the Playwright BROWSER_CHANNEL you set. Screenshots go to client/desktop.png and client/mobile.png.
+
+## Feature status
+
+| Feature | Status | Notes |
+|---|---|---|
+| Live match commentary | Ships | One simulated T20 (India vs Australia), one ball every 150 ms when due |
+| Scoreboard & scorecard | Ships | Runs, wickets, overs, run rate, batter/bowler stats per innings |
+| Predictions & leaderboard | Ships | Pick over-run bucket (`0-5`, `6-10`, `11+`); 10 pts exact, 3 pts neighbour; top 100 |
+| Fan chat | Ships | Last 50 messages, 5 per 10 seconds per user, local + provider moderation |
+| Ask the match | Ships | Voice or text questions about the current innings; forecasts refused |
+| Win probability timeline | Ships | 2,048 simulations per delivery; replay slider with play/pause |
+| Multilingual commentary | Ships | Hindi, Marathi, Tamil variants via `client/src/commentary.js` |
+| Wicket alerts | Ships | Web Push, requires permission and HTTPS/localhost |
+| Offline viewing | Ships | Service worker caches app shell; localStorage keeps last game |
+| Voice questions | Ships | `SpeechRecognition` when available (`en-IN`) |
+| Admin simulation | Ships | `POST /api/matches/demo/simulate`, requires `ADMIN_PASSWORD` |
+
+## AI usage log
+
+Krikbuzz calls a language model only for these features, and only when a provider key is configured:
+
+- **Commentary** (`server/llm.js`): the model picks one of the server's approved sentences for the exact delivery outcome and player roles. The returned line is validated against the approved list before being stored; no free-form commentary is ever published.
+- **Answers** (`/api/matches/demo/ask`): questions are matched to a regex intent table (top scorer, score, wickets, run rate, overs, boundaries, last ball, current over, target). Answers come from computed current-innings facts; unsupported questions and forecasts are refused. A model may add one supporting fact.
+- **Recaps** (`server/llm.js`, `summary()`): after an innings ends, the model selects three distinct highlights from the innings facts.
+- **Moderation** (`server/llm.js`, `moderateText()`): local regexes cover English, Hindi/Hinglish, Bengali, Tamil, Telugu and Spanish; a configured provider checks remaining messages. Local rules still run during provider outages.
+
+No chat text, player data or question is sent to a model unless you configure `GROQ_API_KEY` or `LLM_API_KEY`/`LLM_API_BASE`. The simulator requests commentary for every new delivery even without viewers, so set a spending limit on the key.
+
+See [architecture](ARCHITECTURE.md) for the system diagram, data model and trade-offs.
 
 See [artwork notes](ARTWORK.md) for the stadium asset and generation prompt.

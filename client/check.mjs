@@ -20,9 +20,41 @@ try {
   }
   await page.getByRole('button', { name: 'Scorecard' }).click();
   await page.locator('table').first().waitFor();
+  const seek = page.getByRole('slider', { name: 'Replay delivery' });
+  await seek.press('Home');
+  await page.getByLabel('Replay scoreboard').waitFor();
+  assert.equal(await page.locator('table').count(), 2);
+  assert.equal(await page.locator('.options').count(), 0);
+  const frozen = await seek.getAttribute('aria-valuetext');
+  const edge = Number(await seek.getAttribute('max'));
+  await page.waitForFunction((edge) => Number(document.querySelector('.graph input').max) > edge, edge);
+  assert.equal(await seek.getAttribute('aria-valuetext'), frozen);
+  await page.getByRole('button', { name: 'Next delivery' }).click();
+  assert.equal(await seek.inputValue(), '1');
+  await page.getByRole('button', { name: 'Play replay' }).click();
+  await page.waitForFunction(() => Number(document.querySelector('.graph input').value) > 1);
+  await page.getByRole('button', { name: 'Pause replay' }).click();
+  await page.getByRole('button', { name: 'Commentary', exact: true }).click();
+  const language = page.getByLabel('Commentary language');
+  for (const code of ['mr', 'ta', 'hi']) {
+    await language.selectOption(code);
+    const line = await page.locator('.delivery p').first().innerText();
+    assert.match(line, code === 'ta' ? /\p{Script=Tamil}/u : /\p{Script=Devanagari}/u);
+    assert((await page.locator('.replayCaption').innerText()).includes(line));
+  }
+  assert(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth));
+  await page.getByRole('button', { name: 'Go live' }).click();
+  await page.getByLabel('Live scoreboard').waitFor();
+  assert.equal(await seek.inputValue(), await seek.getAttribute('max'));
+  console.log('Timeline, incoming deliveries during replay, playback and commentary languages work');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 8000 });
   await page.context().setOffline(true);
   await page.reload();
+  assert.equal(await language.inputValue(), 'hi');
+  await seek.press('ArrowLeft');
+  await page.getByLabel('Replay scoreboard').waitFor();
+  await page.getByRole('button', { name: 'Latest', exact: true }).click();
+  await language.selectOption('en');
   await page.getByRole('button', { name: 'Scorecard' }).click({ timeout: 4000 });
   assert((await page.locator('table').count()) >= 2);
   console.log('Offline scorecard works');

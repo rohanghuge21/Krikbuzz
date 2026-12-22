@@ -28,13 +28,7 @@ export const teams = {
   ],
 };
 const bowlers = { India: [9, 10, 7, 8, 6], Australia: [8, 10, 7, 9, 3] };
-export function roll(freeHit) {
-  const n = Math.random();
-  if (n < 0.025) return 'wide';
-  if (n < 0.035) return 'no_ball';
-  if (n < 0.087 && !freeHit) return 'wicket';
-  return n < 0.32 ? 0 : n < 0.68 ? 1 : n < 0.8 ? 2 : n < 0.82 ? 3 : n < 0.95 ? 4 : 6;
-}
+export { roll } from '../shared/roll.mjs';
 
 export function nextOver(b) {
   if (!b) return { game: 1, innings: 1, over: 1 };
